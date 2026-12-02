@@ -1,0 +1,22 @@
+{
+  "name": "vm-runtime-mini-apps",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/copy-unkernel.mjs",
+    "dev": "npm run build && wrangler dev",
+    "deploy": "npm run build && wrangler deploy",
+    "types": "wrangler types",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.mjs",
+    "check": "npm run build && npm run typecheck && npm test && npx wrangler deploy --dry-run"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3",
+    "wrangler": "^4.23.0"
+  },
+  "dependencies": {
+    "unkernel": "^0.3.0-261202-b033dc7"
+  }
+}

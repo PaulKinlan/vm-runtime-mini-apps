@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VM Runtime Mini-Apps — Unkernel Linux + Opaque Sandbox + WebMCP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <nav class="breadcrumb" aria-label="Primary essays and specifications">
+        <a href="https://aifoc.us/voice-harness/" target="_blank" rel="noopener noreferrer">aifoc.us / Voice Harness</a>
+        <span class="sep" aria-hidden="true">/</span>
+        <a href="https://aifoc.us/labs/browser-delivered-vms/" target="_blank" rel="noopener noreferrer">Track 10: Browser-Delivered VMs</a>
+        <span class="sep" aria-hidden="true">·</span>
+        <a href="https://github.com/PaulKinlan/vm-runtime-mini-apps" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <span class="sep" aria-hidden="true">·</span>
+        <a href="https://unkernel.dev/" target="_blank" rel="noopener noreferrer">Unkernel</a>
+        <span class="sep" aria-hidden="true">·</span>
+        <a href="https://github.com/webmachinelearning/webmcp" target="_blank" rel="noopener noreferrer">WebMCP</a>
+      </nav>
+      <div class="status-pills" aria-live="polite">
+        <span id="vm-status-pill" class="pill pill-warn">VM: Booting Linux 7.x…</span>
+        <span id="origin-status-pill" class="pill pill-neutral">Sandbox: Idle</span>
+        <span id="llm-status-pill" class="pill pill-ok">Generator: Instant Blueprints</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container page-main">
+    <section class="hero" aria-labelledby="page-title">
+      <p class="kicker">Browser-Native Voicebox · Unkernel Linux 7.x + Opaque Mini-App Sandbox + WebMCP</p>
+      <h1 id="page-title">VM Runtime Mini-Apps</h1>
+      <p class="lede">
+        The original <a href="https://aifoc.us/voice-harness/" target="_blank" rel="noopener noreferrer">Voicebox harness</a> paired a browser room with a local Node.js daemon to run shell commands and mount model-generated HTML mini-apps. This lab replaces that local daemon with a real <a href="https://unkernel.dev/" target="_blank" rel="noopener noreferrer">Unkernel</a> Linux 7.x kernel booted silently inside a browser Dedicated Worker (zero network, 9p <code>/workspace</code>, and host command <code>/run/kw/bin/launch-app</code>). Generated mini-apps run in an opaque <a href="https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe#sandbox" target="_blank" rel="noopener noreferrer"><code>&lt;iframe sandbox="allow-scripts"&gt;</code></a> with <code>connect-src 'none'</code>, reach Linux only through a scoped <a href="https://developer.mozilla.org/en-US/docs/Web/API/MessagePort" target="_blank" rel="noopener noreferrer"><code>MessagePort</code></a> allowlist, and register dynamic <a href="https://github.com/webmachinelearning/webmcp" target="_blank" rel="noopener noreferrer">WebMCP</a> tools back into the Room.
+      </p>
+    </section>
+
+    <section class="why-callout" aria-label="Why this matters, what it opens up, and how the tests work">
+      <div class="why-callout-grid">
+        <div class="why-callout-item">
+          <span class="why-label">Why this matters</span>
+          <p>Model-generated HTML/JS interfaces cannot be trusted with ambient origin storage, outbound network access, or raw shell execution. Putting a local Node daemon behind a web app also adds installation friction and runs commands with full host user privileges.</p>
+        </div>
+        <div class="why-callout-item">
+          <span class="why-label">What this opens up</span>
+          <p>Zero-install, software-on-demand workspaces delivered by a URL: speak or type a task, save HTML to <code>/workspace/apps/</code> inside an offline browser Linux VM, mount it in an opaque <code>null</code>-origin iframe, execute allowlisted Linux tools (<code>awk</code>, <code>grep</code>, <code>sha256sum</code>, <code>wc</code>, <code>sort</code>, <code>head</code>), and drive the UI back through WebMCP tools.</p>
+        </div>
+        <div class="why-callout-item">
+          <span class="why-label">How the tests work</span>
+          <p>Launch any of the 3 instant blueprint apps (or invoke <strong>Launch via Linux /run/kw/bin/launch-app</strong>), call its registered WebMCP tools from the right-hand panel, edit the live HTML/JS code drawer to re-mount immediately, and run the <strong>Hostile Runtime App Attack Probe</strong> to verify network, DOM, and VM escapes all fail closed.</p>
+        </div>
+      </div>
+    </section>
+
+    <nav class="lab-jump-bar" aria-label="Quick section navigation">
+      <a class="jump-pill jump-pill-demo" href="#live-demo">&#9654; Live Interactive Room</a>
+      <a class="jump-pill jump-pill-code" href="#architecture-diagram">&lt;/&gt; Containment Architecture</a>
+    </nav>
+
+    <div id="live-demo" class="live-demo-anchor" tabindex="-1"></div>
+
+    <section class="panel room-panel" aria-labelledby="room-heading">
+      <div class="panel-header">
+        <div>
+          <h2 id="room-heading">Voice &amp; Prompt Room</h2>
+          <p class="panel-sub">Launch an instant blueprint app, trigger <code>/run/kw/bin/launch-app</code> from Linux, or generate custom mini-app HTML via voice/prompt and an optional model provider.</p>
+        </div>
+        <div class="btn-group">
+          <button type="button" id="guest-launch-btn" class="secondary-btn">Launch via Linux /run/kw/bin/launch-app</button>
+          <button type="button" id="launch-hostile-btn" class="danger-btn">Run Hostile App Attack Probe</button>
+        </div>
+      </div>
+
+      <div class="blueprint-strip" role="group" aria-label="Instant blueprint mini-apps">
+        <button type="button" id="launch-csv-btn" class="blueprint-card" data-slug="csv-revenue">
+          <span class="bp-title">1. CSV Revenue Chart &amp; AWK Summary</span>
+          <span class="bp-meta">Linux <code>awk</code> on <code>/workspace/metrics.csv</code> · WebMCP: <code>get_revenue_summary</code></span>
+        </button>
+        <button type="button" id="launch-todo-btn" class="blueprint-card" data-slug="todo-checklist">
+          <span class="bp-title">2. Markdown TODO Checklist Manager</span>
+          <span class="bp-meta">Reads &amp; writes <code>/workspace/TODO.md</code> · WebMCP: <code>add_todo_item</code></span>
+        </button>
+        <button type="button" id="launch-log-btn" class="blueprint-card" data-slug="log-digest">
+          <span class="bp-title">3. Log &amp; SHA-256 Digest Inspector</span>
+          <span class="bp-meta">Linux <code>grep</code> + <code>sha256sum</code> on <code>/workspace/app.log</code> · WebMCP: <code>filter_logs</code></span>
+        </button>
+      </div>
+
+      <form id="prompt-form" class="prompt-form">
+        <div class="prompt-controls">
+          <div class="field prompt-field">
+            <label for="prompt-input">Voice or Text Prompt</label>
+            <input id="prompt-input" name="prompt" type="text" placeholder="e.g. Chart revenue by region from metrics.csv using awk, or build a TODO checklist…" autocomplete="off">
+          </div>
+          <div class="field provider-field">
+            <label for="llm-provider">App Generator</label>
+            <select id="llm-provider" name="provider">
+              <option value="blueprint" selected>Instant Blueprints (No Keys)</option>
+              <option value="chrome-ai">Chrome Built-in LanguageModel</option>
+              <option value="port-authority">Port Authority Router (llmchannel.dev)</option>
+              <option value="ollama">Local Ollama (localhost:11434)</option>
+            </select>
+          </div>
+          <div class="field ollama-field" id="ollama-model-wrap" hidden>
+            <label for="ollama-model">Ollama Model</label>
+            <input id="ollama-model" type="text" value="qwen2.5-coder:7b" autocomplete="off">
+          </div>
+        </div>
+        <div class="prompt-actions">
+          <button type="button" id="voice-btn" class="secondary-btn">Speak Prompt (Web Speech)</button>
+          <button type="submit" id="prompt-submit-btn" class="primary-btn">Generate &amp; Mount Mini-App</button>
+          <span id="room-feedback" class="inline-status" aria-live="polite"></span>
+        </div>
+      </form>
+
+      <div class="transcript-wrap">
+        <div class="sub-bar">
+          <span class="mono-label">Room Event &amp; Voicebox Transcript</span>
+          <button type="button" id="clear-transcript-btn" class="ghost-btn">Clear</button>
+        </div>
+        <ul id="room-transcript" class="transcript-list" aria-live="polite"></ul>
+      </div>
+    </section>
+
+    <section class="runtime-grid" aria-label="Opaque sandbox runtime and WebMCP inspector">
+      <div class="runtime-col">
+        <article class="panel stage-panel" aria-labelledby="stage-heading">
+          <div class="panel-header">
+            <div>
+              <h2 id="stage-heading">Active Opaque Sandbox Mini-App</h2>
+              <p class="panel-sub" id="active-app-label">Waiting for Linux VM boot to mount default mini-app…</p>
+            </div>
+            <div class="status-pills">
+              <span id="sandbox-origin-pill" class="pill pill-neutral">origin: pending</span>
+              <span id="sandbox-csp-pill" class="pill pill-ok">connect-src: 'none'</span>
+            </div>
+          </div>
+
+          <iframe
+            id="mini-app-frame"
+            class="mini-app-frame"
+            sandbox="allow-scripts"
+            src="/sandbox/mini-app?mount=0"
+            title="Opaque-origin sandboxed runtime mini-app"
+          ></iframe>
+
+          <details id="code-drawer" class="code-drawer">
+            <summary>Live Mini-App HTML/JS Source Drawer (Edit &amp; Re-Mount Immediately)</summary>
+            <div class="code-drawer-body">
+              <p class="panel-sub">Modify the mini-app markup, CSS, Linux <code>window.vmBridge.exec(...)</code> calls, or <code>document.modelContext.registerTool(...)</code> schema below, then save to <code>/workspace/apps/</code> and re-mount in a fresh opaque iframe.</p>
+              <textarea id="code-editor" class="code-editor" rows="12" spellcheck="false" aria-label="Editable mini-app HTML and JavaScript source"></textarea>
+              <div class="btn-group">
+                <button type="button" id="apply-code-btn" class="primary-btn">Save to /workspace/apps/ &amp; Re-Mount</button>
+                <button type="button" id="apply-via-shell-btn" class="secondary-btn">Pipe Through Linux /run/kw/bin/launch-app</button>
+              </div>
+            </div>
+          </details>
+        </article>
+      </div>
+
+      <div class="runtime-col">
+        <article class="panel" aria-labelledby="webmcp-heading">
+          <div class="panel-header">
+            <div>
+              <h2 id="webmcp-heading">Registered WebMCP Tools</h2>
+              <p class="panel-sub">Dynamic tools published by the active mini-app via <code>document.modelContext.registerTool()</code> over its <code>MessagePort</code>.</p>
+            </div>
+            <span id="webmcp-count-pill" class="pill pill-neutral">0 tools</span>
+          </div>
+
+          <div id="webmcp-tool-list" class="tool-list" role="region" aria-label="Registered mini-app WebMCP tools"></div>
+
+          <form id="webmcp-invoke-form" class="webmcp-form">
+            <div class="field">
+              <label for="webmcp-tool-select">Tool to Call</label>
+              <select id="webmcp-tool-select" name="toolName"></select>
+            </div>
+            <div class="field">
+              <label for="webmcp-args">JSON Arguments</label>
+              <textarea id="webmcp-args" rows="3" spellcheck="false">{}</textarea>
+            </div>
+            <div class="btn-group">
+              <button type="submit" id="webmcp-call-btn" class="primary-btn">Invoke Mini-App WebMCP Tool</button>
+            </div>
+          </form>
+
+          <div class="output-block">
+            <span class="mono-label">Last WebMCP Tool Response</span>
+            <pre tabindex="0" class="code-view compact-pre"><code id="webmcp-output" data-lang="json">Register and call a mini-app tool above to inspect structured output.</code></pre>
+          </div>
+        </article>
+
+        <article class="panel" aria-labelledby="workspace-heading">
+          <div class="panel-header">
+            <div>
+              <h2 id="workspace-heading">Linux 9p /workspace Files</h2>
+              <p class="panel-sub">Live <code>MemoryFs</code> mounted at <code>/workspace</code> inside the offline <code>unkernel</code> Dedicated Worker.</p>
+            </div>
+            <div class="btn-group">
+              <button type="button" id="refresh-workspace-btn" class="secondary-btn">Refresh</button>
+              <button type="button" id="reset-workspace-btn" class="secondary-btn">Reset Defaults</button>
+            </div>
+          </div>
+
+          <div id="workspace-files" class="file-chips" role="region" aria-label="Workspace files"></div>
+          <div class="output-block">
+            <span id="workspace-preview-label" class="mono-label">Select a /workspace file to inspect its current bytes in Linux</span>
+            <pre tabindex="0" class="code-view compact-pre"><code id="workspace-preview-code" data-lang="auto">Booting Linux VM…</code></pre>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="audit-heading">
+      <div class="panel-header">
+        <div>
+          <h2 id="audit-heading">MessagePort Bridge &amp; VM Policy Audit Log</h2>
+          <p class="panel-sub">Every <code>vmBridge</code> file read/write, allowlisted Linux command, WebMCP registration, and blocked escape attempt crossing the sandbox boundary.</p>
+        </div>
+        <div class="btn-group">
+          <span id="audit-count-pill" class="pill pill-neutral">0 events</span>
+          <button type="button" id="clear-audit-btn" class="secondary-btn">Clear Log</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="audit-table">
+          <thead>
+            <tr>
+              <th scope="col">Time</th>
+              <th scope="col">Decision</th>
+              <th scope="col">Operation</th>
+              <th scope="col">Target</th>
+              <th scope="col">Detail</th>
+            </tr>
+          </thead>
+          <tbody id="audit-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <figure id="architecture-diagram" class="diagram-card" aria-labelledby="arch-caption">
+      <figcaption id="arch-caption" class="diagram-caption">
+        Containment Architecture: Offline Unkernel Linux 7.x Worker + Scoped MessagePort Allowlist + Opaque Mini-App Iframe
+      </figcaption>
+      <div class="arch-grid">
+        <div class="arch-zone arch-zone-host">
+          <div class="arch-zone-title">Host Room (Main Origin)</div>
+          <p class="arch-zone-copy">Voice input (<code>SpeechRecognition</code>), prompt router, optional model provider, WebMCP tool caller, and <code>public/lib/mini-app-host.js</code> policy broker.</p>
+          <div class="arch-chips">
+            <span class="arch-chip">Strict CSP (no unsafe-inline)</span>
+            <span class="arch-chip">No API keys in VM or iframe</span>
+          </div>
+        </div>
+
+        <div class="arch-zone arch-zone-vm">
+          <div class="arch-zone-title">Dedicated Worker: Unkernel Linux 7.x</div>
+          <p class="arch-zone-copy"><code>public/daemon-worker.js</code> boots <code>unkernel.wasm</code> (<code>memoryMiB: 112</code>, zero network) with 9p <code>MemoryFs</code> at <code>/workspace</code> and host command <code>/run/kw/bin/launch-app</code>.</p>
+          <div class="arch-chips">
+            <span class="arch-chip">net: undefined</span>
+            <span class="arch-chip">/workspace/apps/*.html</span>
+            <span class="arch-chip">awk · grep · sha256sum · wc · sort · head</span>
+          </div>
+        </div>
+
+        <div class="arch-zone arch-zone-sandbox">
+          <div class="arch-zone-title">Opaque Sandbox Iframe (origin = "null")</div>
+          <p class="arch-zone-copy"><code>&lt;iframe sandbox="allow-scripts" src="/sandbox/mini-app"&gt;</code> enforces <code>default-src 'none'; connect-src 'none'</code>. Talks to Linux only over a transferred <code>MessagePort</code>.</p>
+          <div class="arch-chips">
+            <span class="arch-chip arch-chip-ok">window.vmBridge</span>
+            <span class="arch-chip arch-chip-ok">document.modelContext.registerTool</span>
+            <span class="arch-chip arch-chip-deny">fetch() / parent DOM / rm -rf blocked</span>
+          </div>
+        </div>
+      </div>
+    </figure>
+
+    <details class="glossary-panel">
+      <summary>Key terms &amp; further reading</summary>
+      <dl class="glossary-list">
+        <div class="glossary-entry">
+          <dt><a href="https://unkernel.dev/" target="_blank" rel="noopener noreferrer">Unkernel (Linux 7.x in WebAssembly)</a></dt>
+          <dd>A real Linux 7.x kernel compiled to WebAssembly with an MMU and 9p host mounts, executing inside a browser Worker via WebAssembly JSPI without a server.</dd>
+        </div>
+        <div class="glossary-entry">
+          <dt><a href="https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe#sandbox" target="_blank" rel="noopener noreferrer">Opaque Sandboxed Iframe</a></dt>
+          <dd>An <code>&lt;iframe sandbox="allow-scripts"&gt;</code> without <code>allow-same-origin</code> runs at a unique <code>"null"</code> origin, blocking access to parent DOM, cookies, and origin storage.</dd>
+        </div>
+        <div class="glossary-entry">
+          <dt><a href="https://developer.mozilla.org/en-US/docs/Web/API/MessagePort" target="_blank" rel="noopener noreferrer">MessagePort Capability Bridge</a></dt>
+          <dd>A transferred <code>MessageChannel</code> port acts as an unforgeable private pipe where the host enforces path confinement and command allowlists before forwarding calls to Linux.</dd>
+        </div>
+        <div class="glossary-entry">
+          <dt><a href="https://github.com/webmachinelearning/webmcp" target="_blank" rel="noopener noreferrer">WebMCP (<code>document.modelContext</code>)</a></dt>
+          <dd>A web-native tool registration pattern allowing a rendered page or mini-app to declare structured callable tools and JSON schemas to an enclosing agent loop.</dd>
+        </div>
+        <div class="glossary-entry">
+          <dt><a href="https://aifoc.us/voice-harness/" target="_blank" rel="noopener noreferrer">Voicebox Runtime Mini-Apps</a></dt>
+          <dd>Paul Kinlan's browser voice harness pattern where generated HTML files are saved to a shelf, mounted inside sandboxed iframes, and scripted back via WebMCP.</dd>
+        </div>
+        <div class="glossary-entry">
+          <dt><a href="https://github.com/WebAssembly/js-promise-integration" target="_blank" rel="noopener noreferrer">WebAssembly JSPI</a></dt>
+          <dd>JavaScript Promise Integration (<code>WebAssembly.Suspending</code>) lets compiled C kernel code suspend across asynchronous browser I/O without blocking the main UI thread.</dd>
+        </div>
+      </dl>
+    </details>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>
+        VM Runtime Mini-Apps · Offline Unkernel Linux 7.x Dedicated Worker + Opaque Iframe + WebMCP ·
+        <a href="https://github.com/PaulKinlan/vm-runtime-mini-apps" target="_blank" rel="noopener noreferrer">Source Repository</a>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>
